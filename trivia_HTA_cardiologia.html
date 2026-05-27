@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trivia HTA — Cardiología · Nivel Especialista</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f8f6;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --text2: #555;
+    --text3: #888;
+    --border: #e0e0da;
+    --blue: #1a5fa8;
+    --blue-light: #e8f1fb;
+    --green: #2e7d32;
+    --green-light: #e8f5e9;
+    --red: #c62828;
+    --red-light: #ffebee;
+    --amber: #b45309;
+    --amber-light: #fef3c7;
+    --teal: #0f766e;
+    --teal-light: #e0f2f1;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+  .header {
+    background: var(--blue);
+    color: white;
+    padding: 2rem 1.5rem 1.5rem;
+    text-align: center;
+  }
+  .header h1 { font-size: 24px; font-weight: 600; margin-bottom: 6px; }
+  .header p { font-size: 14px; opacity: 0.85; }
+  .badges { margin-top: 10px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 4px 10px; border-radius: 99px;
+    background: rgba(255,255,255,0.2); color: white;
+    letter-spacing: 0.03em;
+  }
+  .quiz-body { max-width: 760px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  .progress-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
+  .progress-bar-bg { flex: 1; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-bar { height: 6px; background: var(--blue); border-radius: 99px; transition: width 0.4s ease; }
+  .q-counter { font-size: 13px; color: var(--text2); white-space: nowrap; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.75rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .q-source {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--blue);
+    margin-bottom: 12px;
+  }
+  .q-text {
+    font-size: 17px; color: var(--text); line-height: 1.65;
+    margin-bottom: 1.5rem; font-weight: 400;
+  }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    display: block; width: 100%; text-align: left;
+    padding: 13px 16px; border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); background: white;
+    color: var(--text); font-size: 15px; line-height: 1.5;
+    cursor: pointer; transition: all 0.15s;
+    font-family: inherit;
+  }
+  .opt:hover:not(:disabled) { background: var(--blue-light); border-color: var(--blue); }
+  .opt.correct { background: var(--green-light); border-color: var(--green); color: #1b4d1d; }
+  .opt.wrong { background: var(--red-light); border-color: var(--red); color: #7a1515; }
+  .opt.reveal { background: var(--green-light); border-color: var(--green); color: #1b4d1d; }
+  .opt:disabled { cursor: default; }
+  .feedback {
+    margin-top: 1.25rem; padding: 16px 18px;
+    border-radius: var(--radius-sm); font-size: 14px; line-height: 1.7;
+    display: none;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok { background: var(--green-light); border: 1px solid #a5d6a7; color: #1b4d1d; }
+  .feedback.fail { background: var(--red-light); border: 1px solid #ef9a9a; color: #7a1515; }
+  .feedback-title { font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+  .next-btn {
+    display: none; margin-top: 1.25rem; width: 100%;
+    padding: 13px; background: var(--blue); color: white;
+    border: none; border-radius: var(--radius-sm);
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: background 0.15s;
+  }
+  .next-btn:hover { background: #1549a0; }
+  .next-btn.show { display: block; }
+
+  /* SCORE */
+  .score-card {
+    display: none; background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 2.5rem 2rem; text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .score-card.show { display: block; }
+  .score-circle {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: var(--blue-light); border: 3px solid var(--blue);
+    margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+  }
+  .score-pct { font-size: 36px; font-weight: 700; color: var(--blue); }
+  .score-pct-label { font-size: 11px; color: var(--text2); }
+  .score-title { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .score-sub { font-size: 14px; color: var(--text2); margin-bottom: 1.5rem; }
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat-box { background: var(--bg); border-radius: var(--radius-sm); padding: 14px 10px; }
+  .stat-num { font-size: 28px; font-weight: 700; }
+  .stat-label { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .restart-btn {
+    padding: 12px 2rem; background: white; color: var(--blue);
+    border: 2px solid var(--blue); border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    font-family: inherit; margin-top: 0.5rem;
+    transition: all 0.15s;
+  }
+  .restart-btn:hover { background: var(--blue-light); }
+  .review-section { text-align: left; margin-top: 2rem; }
+  .review-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--text); }
+  .review-item {
+    border-radius: var(--radius-sm); padding: 12px 14px;
+    margin-bottom: 8px; font-size: 13px; border: 1px solid transparent;
+  }
+  .review-item.ok { background: var(--green-light); border-color: #a5d6a7; }
+  .review-item.fail { background: var(--red-light); border-color: #ef9a9a; }
+  .review-q { font-weight: 600; margin-bottom: 3px; }
+  .review-src { font-size: 11px; opacity: 0.7; }
+  @media (max-width: 480px) {
+    .card { padding: 1.25rem; }
+    .q-text { font-size: 15px; }
+    .opt { font-size: 14px; padding: 11px 13px; }
+    .stats-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-num { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🫀 Trivia HTA — Cardiología</h1>
+  <p>Nivel Especialista · 22 preguntas basadas en guías actualizadas</p>
+  <div class="badges">
+    <span class="badge">AHA/ACC 2025</span>
+    <span class="badge">ESC 2024</span>
+    <span class="badge">ESH 2023</span>
+    <span class="badge">Evidencia Clase I–IIb</span>
+  </div>
+</div>
+
+<div class="quiz-body">
+  <div id="quiz-section">
+    <div class="progress-wrap">
+      <div class="q-counter" id="q-counter">Pregunta 1 de 22</div>
+      <div class="progress-bar-bg"><div class="progress-bar" id="prog" style="width:0%"></div></div>
+    </div>
+    <div class="card" id="q-card">
+      <div class="q-source" id="q-source"></div>
+      <div class="q-text" id="q-text"></div>
+      <div class="options" id="options"></div>
+      <div class="feedback" id="feedback"></div>
+      <button class="next-btn" id="next-btn" onclick="nextQ()">Siguiente pregunta →</button>
+    </div>
+  </div>
+
+  <div class="score-card" id="score-card">
+    <div class="score-circle">
+      <div class="score-pct" id="sc-pct">0%</div>
+      <div class="score-pct-label">correctas</div>
+    </div>
+    <div class="score-title" id="sc-title"></div>
+    <div class="score-sub" id="sc-sub"></div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-num" id="sc-ok" style="color:var(--green)">0</div><div class="stat-label">Correctas</div></div>
+      <div class="stat-box"><div class="stat-num" id="sc-err" style="color:var(--red)">0</div><div class="stat-label">Incorrectas</div></div>
+      <div class="stat-box"><div class="stat-num" id="sc-tot" style="color:var(--blue)">22</div><div class="stat-label">Preguntas</div></div>
+    </div>
+    <button class="restart-btn" onclick="restart()">↺ Reiniciar trivia</button>
+    <div class="review-section">
+      <div class="review-title">Revisión por pregunta</div>
+      <div id="review-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const Q = [
+  {
+    src: "ESC 2024",
+    text: "La guía ESC 2024 introduce una nueva categoría de clasificación tensional. ¿Cuál es el rango que define la nueva categoría 'PA elevada' (Elevated BP)?",
+    opts: [
+      "PAS 115–119 o PAD 65–69 mmHg",
+      "PAS 120–139 o PAD 70–89 mmHg",
+      "PAS 130–139 o PAD 80–89 mmHg",
+      "PAS 140–149 o PAD 90–99 mmHg"
+    ],
+    correct: 1,
+    expl: "La ESC 2024 introduce la categoría 'PA elevada' (Elevated BP) definida como PAS 120–139 mmHg O PAD 70–89 mmHg. Unifica lo que antes se llamaba PA normal-alta y PA normal, permitiendo identificar individuos en riesgo antes de alcanzar la hipertensión franca (≥140/90 mmHg). La PA 'no elevada' se define como PAS < 120 y PAD < 70 mmHg. Los estadios 1–3 de HTA quedan eliminados."
+  },
+  {
+    src: "ESC 2024 / AHA 2025",
+    text: "¿Cuál es el objetivo de PAS sistólica recomendado (Clase I) para la mayoría de los pacientes adultos que reciben farmacoterapia antihipertensiva según las guías más actuales?",
+    opts: [
+      "< 150 mmHg en todos los adultos",
+      "< 140 mmHg como primer paso, luego < 130 mmHg",
+      "120–129 mmHg (ESC 2024) / < 130 mmHg con estímulo a < 120 mmHg (AHA 2025)",
+      "< 110 mmHg si bien tolerado"
+    ],
+    correct: 2,
+    expl: "La ESC 2024 recomienda (Clase I) un objetivo de PAS 120–129 mmHg para la mayoría de los pacientes. La AHA/ACC 2025 mantiene < 130 mmHg como meta, pero ahora estimula activamente alcanzar < 120 mmHg, apoyado en los ensayos SPRINT, STEP, ESPRIT y BPROAD. Ambas guías representan un cambio de paradigma: se abandona el enfoque escalonado ('step-down') en favor de objetivos intensivos desde el inicio."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "La guía AHA 2025 reemplaza las Pooled Cohort Equations (PCE) por un nuevo calculador de riesgo CV. ¿Cuál es y cuál es el nuevo umbral de riesgo a 10 años para indicar tratamiento farmacológico?",
+    opts: [
+      "SCORE2: umbral ≥ 5%",
+      "PREVENT equations: umbral ≥ 7.5%",
+      "Framingham Risk Score: umbral ≥ 10%",
+      "ASCVD Estimator Plus: umbral ≥ 10%"
+    ],
+    correct: 1,
+    expl: "Las PREVENT equations (Predicting Risk of Cardiovascular Disease Events) reemplazan a las PCE en AHA 2025. Derivadas de >3 millones de adultos, incorporan eGFR y uso de estatinas, y predicen ASCVD + insuficiencia cardíaca. El umbral de riesgo baja de ≥10% (PCE) a ≥7.5% (PREVENT), ampliando las indicaciones de tratamiento farmacológico, especialmente en adultos jóvenes con HTA estadio 1."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "Paciente de 45 años, PA 135/84 mmHg, sin DM ni ECV previa, riesgo PREVENT a 10 años del 4.8%. ¿Cuál es la conducta según AHA 2025?",
+    opts: [
+      "Iniciar farmacoterapia de inmediato (cualquier estadio con PA ≥130 merece fármaco)",
+      "Modificaciones de estilo de vida por 3–6 meses; si PA persiste ≥130/80, iniciar fármaco",
+      "Solo vigilancia anual, sin intervención",
+      "Doble terapia combinada en pastilla única desde inicio"
+    ],
+    correct: 1,
+    expl: "La AHA 2025 recomienda que en HTA estadio 1 (PA 130–139/80–89 mmHg) CON riesgo CVD bajo (PREVENT <7.5%), se intenten modificaciones del estilo de vida por 3–6 meses antes de farmacoterapia. Si la PA persiste ≥130/80 mmHg, se indica iniciar medicación. Esta es una novedad frente a 2017: antes estos pacientes podían quedar sin fármaco indefinidamente."
+  },
+  {
+    src: "ESC 2024",
+    text: "¿Cuál es la definición operativa de hipertensión resistente según ESC 2024?",
+    opts: [
+      "PAS ≥160 mmHg con 2 fármacos a dosis plenas",
+      "PA ≥140/90 mmHg pese a IECA/ARA II + BCC + diurético a dosis máximas toleradas + medidas higiénico-dietéticas, excluyendo pseudorresistencia",
+      "PA ≥140/90 mmHg pese a 4 fármacos de distintas clases",
+      "PA ≥150/95 mmHg en ≥65 años con 3 fármacos"
+    ],
+    correct: 1,
+    expl: "La ESC 2024 define HTA resistente como PAS ≥140 o PAD ≥90 mmHg a pesar de medidas de estilo de vida + dosis máximas toleradas de un RAS (IECA o ARA II) + BCC + diurético tiazídico/tiazídico-like. Es obligatorio excluir pseudorresistencia (mala adherencia, técnica de medición incorrecta, HTA de bata blanca) y confirmar con MAPA o AMPA."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "La AHA 2025 recomienda cribado universal de hiperaldosteronismo primario en ciertos grupos, independientemente de la presencia de hipopotasemia. ¿En cuáles?",
+    opts: [
+      "Todos los hipertensos en tratamiento farmacológico",
+      "HTA estadio 2 y HTA resistente",
+      "Solo si K⁺ < 3.5 mEq/L",
+      "Únicamente en pacientes con incidentaloma suprarrenal"
+    ],
+    correct: 1,
+    expl: "Novedad relevante de AHA 2025: cribado universal de hiperaldosteronismo primario en HTA estadio 2 y HTA resistente, sin exigir hipopotasemia. El hiperaldosteronismo es la causa secundaria de HTA más frecuente (10–20% en HTA resistente) y cursa con normopotasemia en >50% de los casos. El cribado se realiza con relación aldosterona/renina plasmática."
+  },
+  {
+    src: "ESC 2024",
+    text: "¿Cuál es la recomendación de la ESC 2024 para la denervación renal en HTA resistente?",
+    opts: [
+      "Clase I como primera línea tras fracaso de triple terapia",
+      "Clase IIb: puede considerarse en HTA no controlada (con o sin triple terapia) si el paciente lo prefiere tras discusión riesgo-beneficio, en centro de alto volumen",
+      "No recomendada (Clase III) en ninguna circunstancia",
+      "Clase IIa en pacientes > 65 años con HTA resistente y eGFR > 60"
+    ],
+    correct: 1,
+    expl: "La ESC 2024 da por primera vez una recomendación formal para denervación renal: Clase IIb. Está indicada en HTA resistente o no controlada con <3 fármacos, cuando el paciente prefiere este procedimiento tras discusión compartida. Debe realizarse en centros de mediano-alto volumen con equipo multidisciplinario. La eficacia demostrada es una reducción de ~6 mmHg en PAS de consultorio y ~4 mmHg en MAPA de 24 h. No se recomienda como primera línea (Clase III para ese escenario)."
+  },
+  {
+    src: "ESC 2024",
+    text: "En HTA resistente, ¿cuál es el fármaco preferido como cuarta línea según ESC 2024 tras fracaso de IECA/ARA II + BCC + diurético?",
+    opts: [
+      "Minoxidil oral",
+      "Doxazosina (alfa-bloqueante)",
+      "Espironolactona (o eplerenona si no tolera)",
+      "Metildopa"
+    ],
+    correct: 2,
+    expl: "La ESC 2024 recomienda espironolactona como primera opción al agregar un cuarto fármaco en HTA resistente (Clase IIa, nivel B). Si no se tolera (ginecomastia, mastalgia, alteraciones menstruales), puede usarse eplerenona como alternativa (Clase IIa). El paso siguiente es agregar betabloqueante, alfabloqueante, hidralazina u otros ahorradores de potasio. La denervación renal es Clase IIb en este contexto."
+  },
+  {
+    src: "ESC 2024",
+    text: "Los iSGLT2 reciben recomendación Clase I, nivel A en la ESC 2024 en pacientes hipertensos con:",
+    opts: [
+      "HTA aislada sin comorbilidades en menores de 60 años",
+      "HTA + ERC crónica, DM tipo 2 o insuficiencia cardíaca",
+      "Solo DM tipo 1 con microalbuminuria",
+      "HTA + síndrome metabólico sin DM ni ERC"
+    ],
+    correct: 1,
+    expl: "La ESC 2024 otorga recomendación Clase I, nivel A a los iSGLT2 en hipertensos con ERC, DM tipo 2 o insuficiencia cardíaca. Ofrecen doble beneficio: reducción de PA (≈3–4 mmHg PAS en MAPA 24 h) y protección cardiorrenal/CV independiente del control glucémico. Esta es una de las principales incorporaciones farmacológicas novedosas respecto a las guías previas de 2018."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "Un paciente ingresa hospitalizado con PAS 195 mmHg, PAD 115 mmHg, asintomático, sin signos de daño agudo de órgano blanco. Según AHA 2025, ¿qué se recomienda?",
+    opts: [
+      "Labetalol IV de urgencia para reducir PA < 1 hora",
+      "Iniciar o ajustar antihipertensivos orales y asegurar control en 1–7 días",
+      "No administrar antihipertensivos intermitentes IV ni orales solo para reducir PA agudamente",
+      "Derivar a UCI para monitoreo invasivo de PA"
+    ],
+    correct: 2,
+    expl: "Novedad clave de AHA 2025: en pacientes hospitalizados por condición no cardíaca con PAS >180 o PAD >120 mmHg SIN daño agudo de órgano blanco (urgencia hipertensiva), la guía desaconseja el uso intermitente de antihipertensivos IV u orales únicamente para reducir la PA agudamente. La conducta correcta es ajustar la medicación oral y asegurar seguimiento en 1–7 días. Las reducciones bruscas pueden causar hipoperfusión orgánica."
+  },
+  {
+    src: "ESC 2024",
+    text: "¿Cuál afirmación describe correctamente el nuevo esquema de clasificación de PA de la ESC 2024?",
+    opts: [
+      "Mantiene los estadios 1, 2 y 3 de hipertensión del ESC 2018",
+      "Define 'PA no elevada' como PAS < 140 mmHg",
+      "Clasifica en: PA no elevada (<120/70), PA elevada (120–139/70–89) e HTA (≥140/90); elimina los estadios",
+      "Incorpora una categoría de 'prehipertensión' igual a la AHA 2003"
+    ],
+    correct: 2,
+    expl: "La ESC 2024 simplifica radicalmente la clasificación: (1) PA no elevada: PAS <120 y PAD <70 mmHg; (2) PA elevada: PAS 120–139 o PAD 70–89 mmHg; (3) Hipertensión: PAS ≥140 o PAD ≥90 mmHg. Se eliminan los estadios 1–3 del ESC 2018. Esta simplificación busca orientar directamente la decisión terapéutica basada en riesgo CV global, no en categorías tensionales aisladas."
+  },
+  {
+    src: "ESH 2023 / ESC 2024",
+    text: "Respecto a la medición de PA con dispositivos sin manguito (cuffless devices) tipo smartwatch o anillo, ¿cuál es la posición de las guías actuales?",
+    opts: [
+      "Son el método preferido por mayor comodidad y adherencia",
+      "Pueden usarse como alternativa equivalente a los dispositivos de manguito validados",
+      "La ESH 2023 recomienda explícitamente NO usarlos para diagnóstico; la ESC 2024 exige validación rigurosa previa antes de su uso clínico",
+      "Solo se permiten en monitoreo nocturno de MAPA"
+    ],
+    correct: 2,
+    expl: "La ESH 2023 es explícita: recomienda no usar dispositivos sin manguito (smartwatches, pulseras, anillos) para el diagnóstico de HTA por falta de validación adecuada. La ESC 2024 es también cautelosa: exige validación rigurosa antes de su adopción clínica. El estándar diagnóstico sigue siendo el dispositivo de manguito validado, ya sea en consultorio, MAPA o AMPA."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "En pacientes con HTA y enfermedad renal crónica, ¿cuál es el objetivo de PA de la AHA 2025?",
+    opts: [
+      "< 140/90 mmHg independientemente del estadio de ERC",
+      "< 130/80 mmHg",
+      "< 120/70 mmHg en todos los estadios de ERC",
+      "< 150/90 mmHg si TFG < 30 ml/min/1.73m²"
+    ],
+    correct: 1,
+    expl: "La AHA 2025 recomienda un objetivo de PA < 130/80 mmHg en pacientes con ERC. Los RAS (IECA o ARA II) son de primera línea, especialmente en presencia de proteinuria. Es aceptable un aumento de creatinina ≤30% al inicio del tratamiento. Los iSGLT2 tienen indicación Clase I en ERC por su efecto nefroprotector adicional."
+  },
+  {
+    src: "ESC 2024",
+    text: "¿Cuál es la recomendación de la ESC 2024 para el objetivo de PA en pacientes frágiles o ≥85 años?",
+    opts: [
+      "El mismo objetivo estándar: PAS 120–129 mmHg",
+      "< 140 mmHg como mínimo aceptable en todos los casos",
+      "Objetivo individualizado: 'tan bajo como sea razonablemente alcanzable' si no toleran el objetivo estándar; monoterapia inicial puede ser preferible",
+      "No se recomienda tratamiento farmacológico en > 85 años"
+    ],
+    correct: 2,
+    expl: "La ESC 2024 reconoce que en pacientes ≥85 años o con fragilidad moderada-severa el objetivo intensivo de PAS 120–129 mmHg puede no ser apropiado ni tolerable. Recomienda individualizar el objetivo y, si no se alcanza el estándar, perseguir una PA 'tan baja como sea razonablemente alcanzable' (as low as reasonably achievable). La monoterapia inicial puede ser preferible en este grupo para minimizar hipotensión ortostática y caídas."
+  },
+  {
+    src: "AHA/ACC 2025 / ESC 2024",
+    text: "¿Cuáles ensayos clínicos fueron determinantes para el nuevo objetivo de PAS < 120 mmHg en alto riesgo según AHA 2025 y ESC 2024?",
+    opts: [
+      "ONTARGET y TRANSCEND",
+      "SPRINT, STEP, ESPRIT y BPROAD",
+      "ACCORD-BP exclusivamente",
+      "ALLHAT y ANBP2"
+    ],
+    correct: 1,
+    expl: "SPRINT (alto riesgo sin DM, EE.UU.), STEP (adultos 60–80 años, China), ESPRIT (reducción de eventos vasculares, China) y BPROAD (DM tipo 2, China) demostraron consistentemente el beneficio del control intensivo de PA (PAS <120 o 120–130 mmHg) sobre eventos CV mayores y mortalidad. Estos 4 ensayos fueron fundamentales para que tanto ESC 2024 como AHA 2025 adoptaran objetivos más agresivos."
+  },
+  {
+    src: "ESC 2024",
+    text: "¿Cuál es la estrategia farmacológica inicial preferida según la ESC 2024 para un hipertenso sin comorbilidades específicas?",
+    opts: [
+      "Monoterapia siempre en primera línea hasta ajuste posterior",
+      "Terapia combinada en pastilla única (SPC) con 2 fármacos como primera línea, excepto en ≥85 años o frágiles",
+      "Betabloqueante como fármaco de elección inicial",
+      "Solo diurético tiazídico como primera opción"
+    ],
+    correct: 1,
+    expl: "La ESC 2024 recomienda iniciar con single-pill combination (SPC) de 2 agentes para la mayoría de los hipertensos. La monoterapia queda para ≥85 años, frágiles, hipotensión ortostática sintomática o PA elevada de bajo riesgo (130–139 mmHg). Las combinaciones preferidas son IECA/ARA II + BCC o IECA/ARA II + tiazida/tiazida-like (clortalidona, indapamida). Las SPC mejoran adherencia y tasas de control."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "La guía AHA 2025 incorpora fuertemente el modelo de atención en equipo. ¿Cuál es la descripción más correcta de esta recomendación?",
+    opts: [
+      "El cardiólogo debe ser el único responsable del manejo de HTA",
+      "La AMPA (automedición domiciliaria) ya no está recomendada en 2025",
+      "Se integra un modelo de cuidado multidisciplinario (team-based care), con monitoreo domiciliario y SPC para mejorar el control poblacional",
+      "La telemedicina está contraindicada en HTA por riesgo de medición incorrecta"
+    ],
+    correct: 2,
+    expl: "La AHA 2025 coloca el modelo de atención en equipo como eje central del manejo de HTA: integra enfermería especializada, farmacéuticos, técnicos comunitarios y telemedicina. El AMPA es herramienta clave para el ajuste terapéutico fuera del consultorio. Las SPC mejoran la adherencia. Este enfoque sistémico es reconocido como esencial para mejorar las tasas de control, que siguen siendo deficientes a nivel global (<50% en la mayoría de países)."
+  },
+  {
+    src: "ESC 2024",
+    text: "En hemorragia intracerebral aguda (HIC) con PAS 180 mmHg, ¿qué recomienda la ESC 2024?",
+    opts: [
+      "No tratar la PA en fase aguda en ningún caso",
+      "Reducir PAS < 120 mmHg en la primera hora",
+      "Tratamiento antihipertensivo IV para reducir PAS a 130–140 mmHg de forma segura y controlada",
+      "Solo tratamiento oral a largo plazo; sin intervención aguda"
+    ],
+    correct: 2,
+    expl: "La ESC 2024 incluye nuevas recomendaciones sobre el descenso agudo de PA en HIC: recomienda tratamiento IV para reducir PAS a 130–140 mmHg de forma segura y controlada. Una reducción demasiado agresiva (<130 mmHg) puede ser perjudicial por hipoperfusión perilesional. Se requiere monitoreo estrecho en UCI neurovascular. Esta recomendación está apoyada en los ensayos INTERACT2 y ATACH-2."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "En una mujer embarazada con HTA crónica, ¿cuál es el objetivo de PA y los fármacos seguros según AHA 2025?",
+    opts: [
+      "< 160/110 mmHg; no tratar si PA está por debajo de este umbral",
+      "< 140/90 mmHg con consideración de < 130/80 mmHg; fármacos: labetalol, nifedipino LS, metildopa (contraindicados: IECA, ARA II)",
+      "< 120/70 mmHg en toda la gestación con IECA de primera línea",
+      "No hay recomendación específica para gestantes en la guía 2025"
+    ],
+    correct: 1,
+    expl: "La AHA 2025 actualiza las recomendaciones en gestantes: objetivo de PA < 140/90 mmHg, con consideración de <130/80 mmHg apoyado en el ensayo CHAP (Chronic Hypertension and Pregnancy). Fármacos seguros en embarazo: labetalol IV/oral, nifedipino de liberación sostenida, metildopa. IECA, ARA II e inhibidores directos de renina están CONTRAINDICADOS (teratogenicidad, nefrotoxicidad fetal)."
+  },
+  {
+    src: "ESH 2023 / ESC 2024",
+    text: "¿Qué intervención de estilo de vida tiene el mayor potencial de reducción de PAS según las guías actuales?",
+    opts: [
+      "Consumo moderado de vino tinto",
+      "Reducción de ingesta de sodio a < 2 g/día (equivalente a < 5 g de sal o < 1 cucharadita)",
+      "Aumento de ingesta de lácteos enteros",
+      "Meditación como única intervención no farmacológica"
+    ],
+    correct: 1,
+    expl: "La reducción del sodio es la intervención con mayor impacto en PA: < 2 g de sodio/día (< 5 g de sal) puede reducir PAS hasta 5–7 mmHg en hipertensos. La ESH 2023 y ESC 2024 la priorizan junto con el incremento de potasio en la dieta (frutas, vegetales). El ejercicio aeróbico regular (150 min/semana de intensidad moderada) tiene evidencia Clase I. La reducción de alcohol también contribuye (~4 mmHg por reducción significativa)."
+  },
+  {
+    src: "AHA/ACC 2025",
+    text: "Hombre 52 años, PA 142/88 mmHg, sin DM ni ECV previa, creatinina normal. Riesgo PREVENT a 10 años: 9.2%. ¿Cuál es la conducta correcta según AHA 2025?",
+    opts: [
+      "Solo cambios de estilo de vida por 12 meses antes de cualquier fármaco",
+      "Iniciar triple terapia combinada de inmediato",
+      "Iniciar tratamiento farmacológico (riesgo ≥7.5% + PA ≥130/80) con objetivo < 130/80 mmHg",
+      "Derivar a cardiología antes de cualquier decisión terapéutica"
+    ],
+    correct: 2,
+    expl: "Con PA ≥130/80 mmHg y riesgo CVD ≥7.5% por PREVENT, la AHA 2025 recomienda iniciar tratamiento farmacológico. Este paciente tiene HTA estadio 2 (PAS 140–159 por ACC/AHA) y riesgo elevado: se indica medicación + modificaciones de estilo de vida simultáneamente. Objetivo: PA < 130/80 mmHg. Primera línea preferible: IECA o ARA II + BCC o tiazida (clortalidona o indapamida) idealmente como SPC."
+  },
+  {
+    src: "ESC 2024 / ESH 2023",
+    text: "¿Cuál es la definición y la implicación clínica de la 'hipertensión de bata blanca' (HBB) según las guías actuales?",
+    opts: [
+      "PA elevada solo durante ejercicio; requiere tratamiento farmacológico inmediato",
+      "PA en consultorio ≥140/90 mmHg con PA fuera del consultorio normal (AMPA <135/85 o MAPA diurna <130/80 mmHg); mayor riesgo CV que normotensión pero no requiere farmacoterapia inicial",
+      "PA elevada solo en MAPA nocturno; requiere sedantes",
+      "Es un diagnóstico obsoleto sin relevancia clínica actual"
+    ],
+    correct: 1,
+    expl: "La HTA de bata blanca: PA en consultorio ≥140/90 mmHg con AMPA < 135/85 mmHg o MAPA diurna < 130/80 mmHg. Las guías ESC 2024 y ESH 2023 reconocen que tiene mayor riesgo CV que la normotensión verdadera (progresa a HTA sostenida en ~40–50% a 5 años), pero no se recomienda farmacoterapia inicial. Se indica: seguimiento estrecho, modificaciones de estilo de vida y reevaluación periódica con AMPA/MAPA cada 6–12 meses."
+  }
+];
+
+let cur = 0, score = 0, answered = [], userAns = [];
+
+function load() {
+  const q = Q[cur];
+  document.getElementById('q-counter').textContent = `Pregunta ${cur+1} de ${Q.length}`;
+  document.getElementById('prog').style.width = `${(cur/Q.length)*100}%`;
+  document.getElementById('q-source').textContent = `📋 ${q.src}`;
+  document.getElementById('q-text').textContent = q.text;
+  const od = document.getElementById('options');
+  od.innerHTML = '';
+  q.opts.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.textContent = `${String.fromCharCode(65+i)}. ${o}`;
+    b.onclick = () => pick(i);
+    od.appendChild(b);
+  });
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback'; fb.innerHTML = '';
+  document.getElementById('next-btn').className = 'next-btn';
+}
+
+function pick(idx) {
+  const q = Q[cur];
+  document.querySelectorAll('.opt').forEach(b => b.disabled = true);
+  const ok = idx === q.correct;
+  if (ok) score++;
+  answered.push(ok); userAns.push(idx);
+  document.querySelectorAll('.opt')[idx].classList.add(ok ? 'correct' : 'wrong');
+  if (!ok) document.querySelectorAll('.opt')[q.correct].classList.add('reveal');
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback show ' + (ok ? 'ok' : 'fail');
+  const title = ok ? '✓ ¡Correcto!' : '✗ Incorrecto — ¡A repasar las guías!';
+  fb.innerHTML = `<div class="feedback-title">${title}</div><div>${q.expl}</div>`;
+  document.getElementById('next-btn').className = 'next-btn show';
+}
+
+function nextQ() {
+  cur++;
+  if (cur >= Q.length) showScore();
+  else load();
+}
+
+function showScore() {
+  document.getElementById('quiz-section').style.display = 'none';
+  const sc = document.getElementById('score-card');
+  sc.className = 'score-card show';
+  const pct = Math.round((score/Q.length)*100);
+  document.getElementById('sc-pct').textContent = pct + '%';
+  document.getElementById('sc-ok').textContent = score;
+  document.getElementById('sc-err').textContent = Q.length - score;
+  document.getElementById('sc-tot').textContent = Q.length;
+  let title, sub;
+  if (pct >= 90) { title = '🏆 Dominio de experto'; sub = 'Conoces las guías a fondo. Excelente desempeño clínico.'; }
+  else if (pct >= 75) { title = '🎯 Muy buen desempeño'; sub = 'Algunas áreas pueden reforzarse. Revisá los puntos incorrectos.'; }
+  else if (pct >= 60) { title = '📖 Desempeño aceptable'; sub = 'Hay conceptos clave a repasar. Las guías 2024–2025 tienen muchas novedades.'; }
+  else { title = '📚 Necesitás repasar'; sub = 'Las guías ESC 2024 y AHA 2025 introducen cambios importantes. ¡A estudiar!'; }
+  document.getElementById('sc-title').textContent = title;
+  document.getElementById('sc-sub').textContent = sub;
+  const rl = document.getElementById('review-list');
+  rl.innerHTML = '';
+  Q.forEach((q, i) => {
+    const d = document.createElement('div');
+    d.className = 'review-item ' + (answered[i] ? 'ok' : 'fail');
+    d.innerHTML = `<div class="review-q">${answered[i]?'✓':'✗'} P${i+1}: ${q.text.substring(0,90)}...</div><div class="review-src">Fuente: ${q.src}</div>`;
+    rl.appendChild(d);
+  });
+}
+
+function restart() {
+  cur = 0; score = 0; answered = []; userAns = [];
+  document.getElementById('quiz-section').style.display = 'block';
+  document.getElementById('score-card').className = 'score-card';
+  load();
+}
+
+load();
+</script>
+</body>
+</html>
